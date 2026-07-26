@@ -61,3 +61,30 @@ def test_status_and_monitor_templates_render():
     assert "<svg" in monitor
     assert "width: 100vw" in monitor
     assert "min-height: 100vh" in monitor
+
+
+def test_render_payload_does_not_include_internal_ids_or_raw_charts():
+    plugin_dir = Path(__file__).resolve().parents[1]
+    renderer = TemplateRenderer(plugin_dir)
+    payload = renderer.status_data(
+        {
+            "bots": [
+                {
+                    "platform_id": "secret-platform",
+                    "self_id": "secret-self",
+                    "nickname": "bot",
+                    "avatar": "data:image/jpeg;base64,test",
+                    "contacts": [],
+                    "messages": [],
+                },
+            ],
+            "chart": {
+                "current": {"secret": "value"},
+                "network": {"upload": [], "download": []},
+            },
+        },
+    )
+    assert "platform_id" not in payload["bots"][0]
+    assert "self_id" not in payload["bots"][0]
+    assert "chart" not in payload
+    assert "current" not in payload

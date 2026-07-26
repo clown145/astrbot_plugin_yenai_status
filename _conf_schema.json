@@ -10,6 +10,18 @@
     "hint": "状态 Pro 会展示进程、主机名等敏感信息。",
     "default": true
   },
+  "status_admin_only": {
+    "type": "bool",
+    "description": "普通状态仅限管理员查看",
+    "hint": "普通状态也包含主机名、磁盘挂载点和平台账号等信息，建议保持开启。",
+    "default": true
+  },
+  "monitor_admin_only": {
+    "type": "bool",
+    "description": "状态监控仅限管理员查看",
+    "hint": "监控图会展示主机资源使用趋势，建议保持开启。",
+    "default": true
+  },
   "display": {
     "type": "object",
     "description": "显示内容",
@@ -109,6 +121,18 @@
         "description": "回退头像地址",
         "hint": "支持本地绝对路径、~ 路径、相对插件目录的路径和 HTTP(S) URL。留空时使用内置头像。",
         "default": ""
+      },
+      "cache_entries": {
+        "type": "int",
+        "description": "背景原图缓存会话数",
+        "hint": "超过数量后优先清理最久未访问的会话背景。",
+        "default": 16
+      },
+      "cache_mb": {
+        "type": "int",
+        "description": "背景原图缓存上限（MB）",
+        "hint": "缓存同时受会话数和总大小限制。",
+        "default": 32
       }
     }
   },
@@ -186,6 +210,18 @@
         "type": "int",
         "description": "JPEG 图片质量",
         "default": 80
+      },
+      "timeout": {
+        "type": "float",
+        "description": "单次图片渲染超时（秒）",
+        "hint": "每次渲染尝试独立计时，超时后会进行有限重试。",
+        "default": 45.0
+      },
+      "queue_timeout": {
+        "type": "float",
+        "description": "等待渲染队列超时（秒）",
+        "hint": "并发请求等待超过此时间会直接提示稍后重试。",
+        "default": 2.0
       }
     }
   }

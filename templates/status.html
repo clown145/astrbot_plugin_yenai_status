@@ -194,8 +194,8 @@
             <div class="redisMemory">
                 <div>内存使用{% if not redis.max_memory %} <small>(未设置限制)</small>{% endif %}</div>
                 <div class="memDataNum">{{ redis.used_memory }}</div>
-                <div class="progressBar"><div class="progress" style="width:{{ redis.memory_percent }}%"></div></div>
-                {% if redis.max_memory %}<div>限制: {{ redis.max_memory }}</div>{% else %}<div>占用物理内存 {{ redis.memory_percent | round(2) }}%</div>{% endif %}
+                <div class="progressBar"><div class="progress" style="width:{{ redis.memory_percent or 0 }}%"></div></div>
+                {% if redis.max_memory %}<div>限制: {{ redis.max_memory }}</div>{% else %}<div>未配置 maxmemory</div>{% endif %}
                 <div>峰值: {{ redis.used_memory_peak }}</div>
             </div>
             <div class="connected"><div>连接数</div><div class="connectedNum">{{ redis.connected_clients }}</div><div>客户端: {{ redis.connected_clients }}</div><div>阻塞: {{ redis.blocked_clients }}</div></div>

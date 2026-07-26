@@ -27,6 +27,12 @@ class BotCard:
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
+    def to_render_dict(self) -> dict[str, Any]:
+        data = asdict(self)
+        data.pop("platform_id", None)
+        data.pop("self_id", None)
+        return data
+
 
 @dataclass(slots=True)
 class ResourceGauge:
