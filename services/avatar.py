@@ -12,6 +12,7 @@ from ..rendering.assets import AssetBundle
 
 class FallbackAvatarProvider:
     _MAX_BYTES = 8 * 1024 * 1024
+    _CHUNK_SIZE = 64 * 1024
 
     def __init__(
         self,
@@ -65,7 +66,17 @@ class FallbackAvatarProvider:
                 mime_type = response.content_type
                 if not mime_type.startswith("image/"):
                     raise ValueError("回退头像 URL 未返回图片")
-                content = await response.content.read(self._MAX_BYTES + 1)
-        if len(content) > self._MAX_BYTES:
-            raise ValueError("回退头像文件超过 8 MB")
+                content = await self._read_limited(response)
         return self._assets.data_uri_from_bytes(content, mime_type)
+
+    async def _read_limited(self, response: aiohttp.ClientResponse) -> bytes:
+        if response.content_length and response.content_length > self._MAX_BYTES:
+            raise ValueError("回退头像文件超过 8 MB")
+        chunks = bytearray()
+        async for chunk in response.content.iter_chunked(self._CHUNK_SIZE):
+            chunks.extend(chunk)
+            if len(chunks) > self._MAX_BYTES:
+                raise ValueError("回退头像文件超过 8 MB")
+        if not chunks:
+            raise ValueError("回退头像 URL 返回了空文件")
+        return bytes(chunks)

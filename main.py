@@ -11,7 +11,7 @@ from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star
 
 from .collectors.platforms import PlatformProviderRegistry
-from .rendering import TemplateRenderer
+from .rendering import ReliableImageRenderer, TemplateRenderer
 from .services.avatar import FallbackAvatarProvider
 from .services.background import BackgroundService
 from .services.message_stats import MessageStatsStore
@@ -37,6 +37,7 @@ class StatusPanelPlugin(Star):
         self.settings = Settings.from_mapping(config)
         self.plugin_dir = Path(__file__).resolve().parent
         self.renderer = TemplateRenderer(self.plugin_dir)
+        self.image_renderer = ReliableImageRenderer(self.html_render, self._logger)
         self.monitor = SystemMonitor(
             self.settings.monitor_interval,
             self.settings.monitor_history_size,
@@ -120,28 +121,29 @@ class StatusPanelPlugin(Star):
     async def show_status(self, event: AstrMessageEvent):
         is_pro = is_pro_status_command(event.get_message_str())
         if is_pro and not self.settings.enable_pro:
+            yield event.plain_result("状态 Pro 未启用。")
+            event.stop_event()
             return
         if is_pro and self.settings.pro_admin_only and not event.is_admin():
             yield event.plain_result("状态 Pro 仅限管理员使用。")
+            event.stop_event()
             return
         async with self._render_lock:
             try:
                 data = await self.status_service.collect(event, is_pro)
                 payload = self.renderer.status_data(data)
-                image = await self.html_render(
+                image = await self.image_renderer.render(
                     self.renderer.status_template,
                     payload,
-                    return_url=False,
-                    options={
-                        "full_page": True,
-                        "type": "jpeg",
-                        "quality": self.settings.image_quality,
-                    },
+                    self.settings.image_quality,
                 )
                 yield event.image_result(image)
             except Exception:
                 self._logger.exception("状态图片生成失败")
-                yield event.plain_result("状态图片生成失败，请查看 AstrBot 日志。")
+                yield event.plain_result(
+                    "状态图片生成失败，请稍后重试。",
+                )
+            event.stop_event()
 
     @filter.command("监控", alias=["状态监控"])
     async def show_monitor(self, event: AstrMessageEvent):
@@ -149,28 +151,30 @@ class StatusPanelPlugin(Star):
             try:
                 data = await self.status_service.collect_monitor(event)
                 payload = self.renderer.monitor_data(data)
-                image = await self.html_render(
+                image = await self.image_renderer.render(
                     self.renderer.monitor_template,
                     payload,
-                    return_url=False,
-                    options={
-                        "full_page": True,
-                        "type": "jpeg",
-                        "quality": self.settings.image_quality,
-                    },
+                    self.settings.image_quality,
                 )
                 yield event.image_result(image)
             except Exception:
                 self._logger.exception("监控图片生成失败")
-                yield event.plain_result("监控图片生成失败，请查看 AstrBot 日志。")
+                yield event.plain_result(
+                    "监控图片生成失败，请稍后重试。",
+                )
+            event.stop_event()
 
     @filter.command("状态原图", alias=["原图"])
     async def show_background(self, event: AstrMessageEvent):
         asset = self.status_service.last_background(event.unified_msg_origin)
         if asset is None:
-            yield event.plain_result("当前会话还没有生成过状态图片。")
+            yield event.plain_result(
+                "当前会话还没有生成过状态图片。",
+            )
+            event.stop_event()
             return
         yield event.chain_result([Comp.Image.fromBytes(asset.content)])
+        event.stop_event()
 
     async def _load_stats(self) -> dict[str, Any]:
         data = await self.get_kv_data("message_stats", {})

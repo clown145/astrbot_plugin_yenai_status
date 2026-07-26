@@ -137,7 +137,7 @@ class StatusService:
             },
             "copyright": (
                 f"AstrBot <span class='version'>v{self._astrbot_version}</span>"
-                f" & Status Panel <span class='version'>v0.1.0</span><br>"
+                f" & Status Panel <span class='version'>v0.1.1</span><br>"
                 f"Python <span class='version'>v{platform.python_version()}</span>"
             ),
         }

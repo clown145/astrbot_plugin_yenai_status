@@ -1,4 +1,4 @@
 aiohttp>=3.9,<4
+pillow>=11.2.1
 psutil>=5.9,<8
 redis>=5,<7
-
