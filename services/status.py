@@ -41,6 +41,7 @@ class StatusService:
         background: BackgroundService,
         fallback_avatar: FallbackAvatarProvider,
         astrbot_version: str,
+        plugin_version: str,
         logger: Any,
     ) -> None:
         self._context = context
@@ -51,6 +52,7 @@ class StatusService:
         self._background = background
         self._fallback_avatar = fallback_avatar
         self._astrbot_version = astrbot_version
+        self._plugin_version = plugin_version
         self._logger = logger
 
     async def collect(self, event: Any, is_pro: bool) -> dict[str, Any]:
@@ -112,7 +114,7 @@ class StatusService:
         )
         current = monitor_data.get("current", {})
         return {
-            "bots": [item.to_dict() for item in bot_cards],
+            "bots": [item.to_render_dict() for item in bot_cards],
             "overview": overview,
             "resources": resources,
             "disks": disks,
@@ -137,7 +139,8 @@ class StatusService:
             },
             "copyright": (
                 f"AstrBot <span class='version'>v{self._astrbot_version}</span>"
-                f" & Status Panel <span class='version'>v0.1.1</span><br>"
+                " & Status Panel "
+                f"<span class='version'>v{self._plugin_version}</span><br>"
                 f"Python <span class='version'>v{platform.python_version()}</span>"
             ),
         }

@@ -32,6 +32,8 @@ class MessageStatsStore:
         self._stop = asyncio.Event()
 
     async def initialize(self) -> None:
+        if self._task and not self._task.done():
+            return
         self._stop.clear()
         try:
             data = await self._load()
@@ -82,12 +84,16 @@ class MessageStatsStore:
 
     async def close(self) -> None:
         self._stop.set()
-        if self._task:
-            self._task.cancel()
+        task = self._task
+        self._task = None
+        if task:
+            task.cancel()
             try:
-                await self._task
+                await task
             except asyncio.CancelledError:
                 pass
+            except Exception as exc:
+                self._on_error("消息统计后台任务关闭失败", exc)
         await self.flush()
 
     async def _increase(

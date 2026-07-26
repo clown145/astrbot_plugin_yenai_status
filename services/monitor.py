@@ -23,9 +23,15 @@ class RawSample:
 class SystemMonitor:
     """采集状态页需要的即时速率和历史曲线。"""
 
-    def __init__(self, interval: int, history_size: int) -> None:
+    def __init__(
+        self,
+        interval: float,
+        history_size: int,
+        logger: Any = None,
+    ) -> None:
         self._interval = interval
         self._history_size = history_size
+        self._logger = logger
         self._history: dict[str, deque[list[float]]] = {
             "cpu": deque(maxlen=history_size),
             "ram": deque(maxlen=history_size),
@@ -46,9 +52,12 @@ class SystemMonitor:
         self._task: asyncio.Task[None] | None = None
 
     async def start(self) -> None:
+        if self._task and not self._task.done():
+            return
         self._stop.clear()
-        self._previous = await asyncio.to_thread(self._read_sample)
-        self._append(self._previous, self._current)
+        self._previous = await self._read_sample_safely()
+        if self._previous is not None:
+            self._append(self._previous, self._current)
         self._task = asyncio.create_task(
             self._run(),
             name="yenai-status-system-monitor",
@@ -56,12 +65,16 @@ class SystemMonitor:
 
     async def close(self) -> None:
         self._stop.set()
-        if self._task:
-            self._task.cancel()
+        task = self._task
+        self._task = None
+        if task:
+            task.cancel()
             try:
-                await self._task
+                await task
             except asyncio.CancelledError:
                 pass
+            except Exception as exc:
+                self._log_warning("资源监控任务关闭失败: %s", exc)
 
     async def snapshot(self) -> dict[str, Any]:
         async with self._lock:
@@ -88,12 +101,28 @@ class SystemMonitor:
                 continue
             except asyncio.TimeoutError:
                 pass
-            sample = await asyncio.to_thread(self._read_sample)
+            sample = await self._read_sample_safely()
+            if sample is None:
+                continue
             async with self._lock:
                 rates = self._calculate_rates(sample)
                 self._current = rates
                 self._append(sample, rates)
                 self._previous = sample
+
+    async def _read_sample_safely(self) -> RawSample | None:
+        try:
+            return await asyncio.to_thread(self._read_sample)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            self._log_warning("资源监控采样失败，将在下个周期重试: %s", exc)
+            return None
+
+    def _log_warning(self, message: str, *args: Any) -> None:
+        warning = getattr(self._logger, "warning", None)
+        if callable(warning):
+            warning(message, *args)
 
     def _calculate_rates(self, current: RawSample) -> dict[str, float]:
         previous = self._previous

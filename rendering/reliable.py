@@ -24,10 +24,12 @@ class ReliableImageRenderer:
         render: RenderCallable,
         logger: Any,
         attempts: int = 2,
+        timeout: float = 45.0,
     ) -> None:
         self._render = render
         self._logger = logger
         self._attempts = max(1, attempts)
+        self._timeout = max(0.1, timeout)
 
     async def render(
         self,
@@ -39,15 +41,18 @@ class ReliableImageRenderer:
         for attempt in range(1, self._attempts + 1):
             image_path = ""
             try:
-                image_path = await self._render(
-                    template,
-                    payload,
-                    return_url=False,
-                    options={
-                        "full_page": True,
-                        "type": "jpeg",
-                        "quality": quality,
-                    },
+                image_path = await asyncio.wait_for(
+                    self._render(
+                        template,
+                        payload,
+                        return_url=False,
+                        options={
+                            "full_page": True,
+                            "type": "jpeg",
+                            "quality": quality,
+                        },
+                    ),
+                    timeout=self._timeout,
                 )
                 await asyncio.to_thread(self._verify, image_path)
                 return image_path

@@ -61,3 +61,16 @@ def test_raises_after_all_render_results_are_invalid(tmp_path: Path):
         assert not list(tmp_path.iterdir())
 
     asyncio.run(scenario())
+
+
+def test_render_attempt_has_a_timeout():
+    async def scenario():
+        async def render(*args, **kwargs):
+            await asyncio.sleep(1)
+            return "never-reached.jpg"
+
+        renderer = ReliableImageRenderer(render, FakeLogger(), timeout=0.1)
+        with pytest.raises(ImageRenderError):
+            await renderer.render("template", {}, 80)
+
+    asyncio.run(scenario())
