@@ -1,0 +1,12 @@
+name: astrbot_plugin_yenai_status
+display_name: 状态面板
+desc: 生成包含机器人平台、消息统计和主机资源信息的状态与监控图片。
+short_desc: 多平台机器人与主机状态面板。
+version: v0.1.0
+author: clown145
+repo: https://github.com/clown145/astrbot_plugin_yenai_status
+astrbot_version: ">=4.16,<5"
+support_platforms:
+  - aiocqhttp
+  - telegram
+  - discord

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>状态面板</title>
+    <style>
+        {{ common_css | safe }}
+        {{ state_css | safe }}
+        :root {
+            --high-color: {{ style.high }};
+            --medium-color: {{ style.medium }};
+            --low-color: {{ style.low }};
+        }
+        html, body { width: 100%; min-width: 0; min-height: 100%; }
+        body { width: 100vw; transform: none; overflow: hidden; }
+        .container { width: 100%; min-width: 0; min-height: 100vh; background-image: url('{{ background }}'); background-size: cover; }
+        .botInfo .header h1 { color: {{ style.bot_name }}; }
+        .line-chart { width: 100%; height: 220px; display: block; }
+        .network-level-good { color: #188038; }
+        .network-level-warn { color: #d68100; }
+        .network-level-bad { color: #f44336; }
+    </style>
+</head>
+<body>
+<main class="container">
+    {% for bot in bots %}
+    <section class="box">
+        <div class="botInfo">
+            <div class="avatar-box">
+                <div class="avatar"><img src="{{ bot.avatar }}" alt="头像"></div>
+                <div class="onlineStatus"><img src="{{ icons.get(bot.status_icon, '') }}" alt="状态"></div>
+            </div>
+            <div class="header">
+                <h1><span class="name">{{ bot.nickname }}</span></h1>
+                <p>
+                    <span class="botVersion" style="background:#FBE0F3">
+                        <img src="{{ icons.get('机器人.png', '') }}" alt="">{{ bot.bot_version }}
+                    </span>
+                    <span class="platform" style="background:#F0EDF2">
+                        <img src="{{ icons.get('platform.png', '') }}" alt="">{{ bot.platform }}
+                    </span>
+                    {% if bot.runtime %}
+                    <span class="botrunTime" style="background:#F1EBFA">
+                        <img src="{{ icons.get('时间.png', '') }}" alt="">Bot 已运行 {{ bot.runtime }}
+                    </span>
+                    {% endif %}
+                </p>
+                {% if bot.contacts or bot.messages %}
+                <p>
+                    {% for badge in bot.contacts + bot.messages %}
+                    <span class="contacts">
+                        <img src="{{ icons.get(badge.key + '.png', '') }}" alt="">
+                        {{ badge.value }} <span class="suffix">{{ badge.suffix }}</span>
+                    </span>
+                    {% endfor %}
+                </p>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+    {% endfor %}
+
+    <section class="box clear-style" data-boxInfo="系统信息">
+        <div>
+            <div class="sysTitle"><img src="{{ icons.get('系统.png', '') }}" class="icon" alt="">系统</div>
+            <div class="sysData">
+                <div class="main">{{ overview.get('os', {}).get('main', '-') }}</div>
+                <div class="secondary">{{ overview.get('os', {}).get('secondary', '-') }}</div>
+            </div>
+        </div>
+        <div>
+            <div class="sysTitle"><img src="{{ icons.get('主机名.png', '') }}" class="icon" alt="">主机名</div>
+            <div class="sysData"><div class="main">{{ overview.get('hostname', '-') }}</div></div>
+        </div>
+        <div>
+            <div class="sysTitle"><img src="{{ icons.get('time.png', '') }}" class="icon" alt="">运行时间</div>
+            <div class="sysData">
+                <div class="main">{{ overview.get('uptime', '-') }}</div>
+                <div class="secondary">{{ time }}{% if is_pro %} 状态 Pro{% endif %}</div>
+            </div>
+        </div>
+        <div>
+            <div class="sysTitle"><img src="{{ icons.get('插件.png', '') }}" class="icon" alt="">插件数</div>
+            <div class="sysData">
+                <div class="main">{{ overview.get('plugins', {}).get('main', '-') }}</div>
+                <div class="secondary">{{ overview.get('plugins', {}).get('secondary', '-') }}</div>
+            </div>
+        </div>
+    </section>
+
+    {% if resources %}
+    <section class="box" data-boxInfo="主硬件">
+        <div class="title"><img src="{{ icons.get('资源.png', '') }}" class="icon" alt="">资源使用</div>
+        <ul class="mainHardware">
+            {% for group in resources %}
+            <li class="li">
+                <div class="container-box" data-num="{{ group.inner }}">
+                    <div class="circle-outer"></div>
+                    <svg>
+                        {% if group.secondary_percent is not none %}
+                        <circle stroke="#bcbbbbb0" style="stroke-dashoffset:{{ 276.32 * (1 - group.secondary_percent / 100) }}"></circle>
+                        {% endif %}
+                        <circle stroke="{% if group.percent >= 90 %}var(--high-color){% elif group.percent >= 80 %}var(--medium-color){% else %}var(--low-color){% endif %}"
+                                style="stroke-dashoffset:{{ 276.32 * (1 - group.percent / 100) }}"></circle>
+                    </svg>
+                </div>
+                <article>
+                    <summary>{{ group.title }}</summary>
+                    {% if group.detailed %}<div class="detailed">{{ group.detailed }}</div>{% endif %}
+                    {% for info in group.info %}<p>{{ info }}</p>{% endfor %}
+                </article>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% if disks %}
+    <section class="box memory" data-boxInfo="磁盘">
+        <div class="title"><img src="{{ icons.get('磁盘.png', '') }}" class="icon" alt="">磁盘使用</div>
+        <ul>
+            {% for disk in disks %}
+            <li class="HardDisk_li">
+                <div class="left">
+                    <div class="container-box" data-num="{{ disk.percent | round | int }}%">
+                        <div class="circle-outer"></div>
+                        <svg><circle stroke="{{ disk.color }}" style="stroke-dashoffset:{{ 169.56 * (1 - disk.percent / 100) }}"></circle></svg>
+                    </div>
+                </div>
+                <div class="right">
+                    <div class="fs"><div class="name">{{ disk.mount }}</div><div class="size">{{ disk.used }} / {{ disk.total }}</div></div>
+                    <div class="progress"><div class="bar" style="width:{{ disk.percent }}%;background:{{ disk.color }}"></div></div>
+                    <div class="fsInfo">
+                        <div><span class="icon" style="background:{{ disk.color }}"></span>已使用 {{ disk.used }}</div>
+                        <div><span class="icon" style="background:#8E8691"></span>未使用 {{ disk.available }}</div>
+                        <div>文件系统 {{ disk.filesystem }}</div>
+                    </div>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        <div class="speed"><p>{{ disk_io.name }}</p><p>R {{ disk_io.read }}/s - W {{ disk_io.write }}/s</p></div>
+    </section>
+    {% endif %}
+
+    {% if network %}
+    <section class="box" data-boxInfo="网络">
+        <div class="networkInfo">
+            <div class="title"><img src="{{ icons.get('网络.png', '') }}" class="icon" alt="">网络状态</div>
+            {% if network_chart %}<div class="chartBox">{{ network_chart | safe }}</div>{% endif %}
+            <div class="data">
+                <div>
+                    <div class="icon"><img src="{{ icons.get('上传.png', '') }}" alt=""></div>
+                    <div class="info"><p class="text">上传速度</p><p class="networkData">{{ network.speed.speed.upload.size }}<span class="unit">{{ network.speed.speed.upload.suffix }}/s</span></p></div>
+                </div>
+                <div>
+                    <div class="icon"><img src="{{ icons.get('下载.png', '') }}" alt=""></div>
+                    <div class="info"><p class="text">下载速度</p><p class="networkData">{{ network.speed.speed.download.size }}<span class="unit">{{ network.speed.speed.download.suffix }}/s</span></p></div>
+                </div>
+                <div>
+                    <div class="icon"><img src="{{ icons.get('上传流量.png', '') }}" alt=""></div>
+                    <div class="info"><p class="text">上传量</p><p class="networkData">{{ network.speed.traffic.upload.size }}<span class="unit">{{ network.speed.traffic.upload.suffix }}</span></p></div>
+                </div>
+                <div>
+                    <div class="icon"><img src="{{ icons.get('下载流量.png', '') }}" alt=""></div>
+                    <div class="info"><p class="text">下载量</p><p class="networkData">{{ network.speed.traffic.download.size }}<span class="unit">{{ network.speed.traffic.download.suffix }}</span></p></div>
+                </div>
+            </div>
+        </div>
+        {% if network.tests %}
+        <div class="psTest">
+            <div class="title"><img src="{{ icons.get('网络测试.png', '') }}" class="icon" alt="">网站测试</div>
+            <div class="data">
+                <div class="row header-row"><div class="cell">网址</div><div class="cell">状态码</div><div class="cell">延迟</div></div>
+                {% for item in network.tests %}
+                <div class="row network-level-{{ item.level }}"><div class="cell">{{ item.name }}</div><div class="cell">{{ item.status }}</div><div class="cell">{{ item.delay }}</div></div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {% if redis %}
+    <section class="box" data-boxInfo="redis">
+        <div class="title"><img src="{{ icons.get('redis.png', '') }}" class="icon" alt="">Redis 服务器</div>
+        <div class="data">
+            <div class="info">
+                <div><span>状态</span><span class="runState">运行中</span></div>
+                <div><span>版本</span><span>{{ redis.version }}</span></div>
+                <div class="runTime"><div>运行时间</div><div class="redisTime">{{ redis.uptime }}</div></div>
+            </div>
+            <div class="redisMemory">
+                <div>内存使用{% if not redis.max_memory %} <small>(未设置限制)</small>{% endif %}</div>
+                <div class="memDataNum">{{ redis.used_memory }}</div>
+                <div class="progressBar"><div class="progress" style="width:{{ redis.memory_percent }}%"></div></div>
+                {% if redis.max_memory %}<div>限制: {{ redis.max_memory }}</div>{% else %}<div>占用物理内存 {{ redis.memory_percent | round(2) }}%</div>{% endif %}
+                <div>峰值: {{ redis.used_memory_peak }}</div>
+            </div>
+            <div class="connected"><div>连接数</div><div class="connectedNum">{{ redis.connected_clients }}</div><div>客户端: {{ redis.connected_clients }}</div><div>阻塞: {{ redis.blocked_clients }}</div></div>
+        </div>
+        {% if redis.keyspace %}
+        <div class="keyspace">
+            <div class="title"><img src="{{ icons.get('统计图.png', '') }}" class="icon" alt="">键值统计</div>
+            <div class="data">
+                <div class="row header-row"><div class="cell">DB</div><div class="cell">Keys</div><div class="cell">Expires</div><div class="cell">Avg ttl</div></div>
+                {% for name, item in redis.keyspace.items() %}
+                <div class="row"><div class="cell">{{ name }}</div><div class="cell">{{ item.get('keys', 0) }}</div><div class="cell">{{ item.get('expires', 0) }}</div><div class="cell">{{ item.get('avg_ttl', 0) }}</div></div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {% if processes %}
+    <section class="box" data-boxInfo="进程负载">
+        <div class="info">
+            <div class="title"><img src="{{ icons.get('进程信息.png', '') }}" class="icon" alt="">进程信息</div>
+            <div class="list"><div>全部: {{ processes.all }}</div><div>运行中: {{ processes.running }}</div><div>阻塞: {{ processes.blocked }}</div><div>休眠: {{ processes.sleeping }}</div><div>其他: {{ processes.unknown }}</div></div>
+        </div>
+        <div class="process">
+            <div class="title"><img src="{{ icons.get('进程列表.png', '') }}" class="icon" alt="">进程列表</div>
+            <div class="form">
+                <div class="row header-row"><div class="cell">Name</div><div class="cell">PID</div><div class="cell">CPU</div><div class="cell" data-sort="true">MEM</div></div>
+                {% for item in processes.list %}
+                <div class="row" data-state="{{ item.state }}"><div class="cell">{{ item.name }}</div><div class="cell">{{ item.pid }}</div><div class="cell">{{ item.cpu }}</div><div class="cell">{{ item.memory }}</div></div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if fastfetch %}
+    <section class="box fastFetch" data-boxInfo="FastFetch">
+        <div class="title"><img src="{{ icons.get('设置.png', '') }}" class="icon" alt="">系统信息</div>
+        <div class="content">
+            {% for item in fastfetch %}<div class="speed"><p>{{ item.key }}</p><p>{{ item.value }}</p></div>{% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <footer class="copyright">{{ copyright | safe }}</footer>
+</main>
+</body>
+</html>
